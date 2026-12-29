@@ -38,6 +38,7 @@ export type StrikeNode = {
 export type EmojiNode = {
   type: 'emoji',
   name: string,
+  modifier?: string,
 };
 
 /**
@@ -129,10 +130,16 @@ interface Token {
   type: TokenType;
   text: string;
   raw: string;
+  modifier?: string;
 }
 
-function createToken(type: TokenType, text: string, raw: string = text): Token {
-  return { type, text, raw };
+function createToken(
+  type: TokenType,
+  text: string,
+  raw: string = text,
+  modifier?: string,
+): Token {
+  return modifier ? { type, text, raw, modifier } : { type, text, raw };
 }
 
 /**
@@ -190,14 +197,24 @@ function tokenize(text: string, options: MarkupOptions) {
     return false;
   };
   const emoji = (type: TokenType, emojiNames?: string[]) => {
-    const match = /^:([A-Za-z0-9_+-~]+):/.exec(chunk);
+    const match = /^:([A-Za-z0-9_+~-]+):/.exec(chunk);
     if (match) {
       // if a whitelist of emoji names is given, only accept emoji from that
       // list.
       const emojiName = emojiNames ? findEmoji(emojiNames, match[1]) : match[1];
       if (emojiName) {
-        tokens.push(createToken(type, emojiName, match[0]));
-        i += match[0].length;
+        // A skin tone modifier may directly follow the emoji, as in
+        // :wave::skin-tone-3:. It is not part of the emoji name and does
+        // not need to be in the whitelist.
+        const modifierMatch = /^:(skin-tone-[2-6]):/i.exec(
+          chunk.slice(match[0].length),
+        );
+        const modifier = modifierMatch
+          ? modifierMatch[1].toLowerCase()
+          : undefined;
+        const raw = modifierMatch ? match[0] + modifierMatch[0] : match[0];
+        tokens.push(createToken(type, emojiName, raw, modifier));
+        i += raw.length;
         return true;
       }
     }
@@ -291,7 +308,9 @@ export default function parse(message: string, options: MarkupOptions = {}): Mar
       case TokenType.Strike:
         return { type: 'strike', content: parse(token.text, options) };
       case TokenType.Emoji:
-        return { type: 'emoji', name: token.text };
+        return token.modifier
+          ? { type: 'emoji', name: token.text, modifier: token.modifier }
+          : { type: 'emoji', name: token.text };
       case TokenType.Mention:
         return { type: 'mention', mention: token.text.toLowerCase(), raw: token.text };
       case TokenType.Link:
