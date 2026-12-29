@@ -169,6 +169,54 @@ describe('parseChatMarkup', () => {
         ' :c:',
       ]);
     });
+
+    it('parses skin tone modifiers', () => {
+      assert.deepStrictEqual(parseChatMarkup(':wave::skin-tone-3:', bareOptions), [
+        { type: 'emoji', name: 'wave', modifier: 'skin-tone-3' },
+      ]);
+      assert.deepStrictEqual(parseChatMarkup(':+1::skin-tone-5:', bareOptions), [
+        { type: 'emoji', name: '+1', modifier: 'skin-tone-5' },
+      ]);
+      assert.deepStrictEqual(parseChatMarkup(':WAVE::SKIN-TONE-2:', bareOptions), [
+        { type: 'emoji', name: 'WAVE', modifier: 'skin-tone-2' },
+      ]);
+    });
+
+    it('parses skin tone modifiers for whitelisted emoji', () => {
+      // The modifier itself does not need to be in the whitelist.
+      assert.deepStrictEqual(
+        parseChatMarkup(':wave::skin-tone-6:', { emojiNames: ['wave'] }),
+        [{ type: 'emoji', name: 'wave', modifier: 'skin-tone-6' }],
+      );
+      // A modifier on its own is not an emoji.
+      assert.deepStrictEqual(
+        parseChatMarkup(':skin-tone-3:', { emojiNames: ['wave'] }),
+        [':skin-tone-3:'],
+      );
+    });
+
+    it('does not parse invalid or separated skin tone modifiers', () => {
+      assert.deepStrictEqual(parseChatMarkup(':wave::skin-tone-1:', bareOptions), [
+        { type: 'emoji', name: 'wave' },
+        { type: 'emoji', name: 'skin-tone-1' },
+      ]);
+      assert.deepStrictEqual(parseChatMarkup(':wave::skin-tone-7:', bareOptions), [
+        { type: 'emoji', name: 'wave' },
+        { type: 'emoji', name: 'skin-tone-7' },
+      ]);
+      assert.deepStrictEqual(parseChatMarkup(':wave: :skin-tone-3:', bareOptions), [
+        { type: 'emoji', name: 'wave' },
+        ' ',
+        { type: 'emoji', name: 'skin-tone-3' },
+      ]);
+      assert.deepStrictEqual(
+        parseChatMarkup(':wave::skin-tone-3::skin-tone-4:', bareOptions),
+        [
+          { type: 'emoji', name: 'wave', modifier: 'skin-tone-3' },
+          { type: 'emoji', name: 'skin-tone-4' },
+        ],
+      );
+    });
   });
 
   describe('mentions', () => {
